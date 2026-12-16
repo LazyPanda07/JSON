@@ -1,6 +1,7 @@
 #include "OutputOperations.h"
 
 #include <format>
+#include <array>
 
 namespace json::utility
 {
@@ -21,9 +22,42 @@ namespace json::utility
 			break;
 
 		case JsonVariantTypeEnum::jString:
-			outputStream << '"' << std::regex_replace(value.get<std::string>(), std::regex(R"(\\)"), R"(\\)") << '"';
+		{
+			constexpr std::array<char, 2> escaping =
+			{
+				'\"',
+				'\\'
+			};
 
-			break;
+			std::string_view stringValue = value.get<std::string>();
+
+			outputStream << '"';
+
+			if (std::ranges::any_of(escaping, [&stringValue](char c) { return stringValue.find(c) != std::string::npos; }))
+			{
+				std::string temp(stringValue);
+
+				for (size_t i = 0; i < temp.size(); i++)
+				{
+					if (std::ranges::any_of(escaping, [current = temp[i]](char c) { return current == c; }))
+					{
+						temp.insert(temp.begin() + i, '\\');
+
+						i++;
+					}
+				}
+
+				outputStream << temp;
+			}
+			else
+			{
+				outputStream << stringValue;
+			}
+
+			outputStream << '"';
+		}
+
+		break;
 
 		case JsonVariantTypeEnum::jBool:
 			outputStream << std::boolalpha << value.get<bool>();

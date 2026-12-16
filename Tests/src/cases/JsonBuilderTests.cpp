@@ -133,3 +133,21 @@ TEST(Builder, Output)
 
 	ASSERT_EQ((std::ostringstream() << object).str(), static_cast<std::string>(object));
 }
+
+TEST(Builder, Escaping)
+{
+	constexpr std::string_view reference = R"({
+  "message": "&lt;script&gt;alert(\"This should not be displayed in a browser alert box.\");&lt;/script&gt;"
+}
+)";
+
+	json::JsonObject object;
+	json::JsonBuilder builder;
+
+	object["message"] = R"(&lt;script&gt;alert("This should not be displayed in a browser alert box.");&lt;/script&gt;)";
+	builder["message"] = R"(&lt;script&gt;alert("This should not be displayed in a browser alert box.");&lt;/script&gt;)";
+
+	ASSERT_EQ((std::ostringstream() << object).str(), reference);
+	ASSERT_EQ(builder.build(), reference);
+	ASSERT_EQ((std::ostringstream() << builder).str(), reference);
+}

@@ -110,6 +110,97 @@ namespace json
 		return symbol;
 	}
 
+	void JsonParser::interpretUnicodeSymbol(std::string_view input, size_t& index, std::string& out)
+	{
+		auto readHex4 = [](std::string_view input, size_t& index)
+			{
+				if (index + 4 > input.size())
+				{
+					throw std::runtime_error("Incomplete Unicode escape");
+				}
+
+				uint16_t value = 0;
+
+				for (int i = 0; i < 4; i++)
+				{
+					char c = input[index++];
+
+					value <<= 4;
+
+					if (c >= '0' && c <= '9')
+					{
+						value |= c - '0';
+					}
+					else if (c >= 'a' && c <= 'f')
+					{
+						value |= c - 'a' + 10;
+					}
+					else if (c >= 'A' && c <= 'F')
+					{
+						value |= c - 'A' + 10;
+					}
+					else
+					{
+						throw std::runtime_error("Invalid Unicode hex digit");
+					}
+				}
+
+				return value;
+			};
+
+		uint32_t cp = readHex4(input, index);
+
+		if (cp >= 0xD800 && cp <= 0xDBFF) // High surrogate
+		{
+			if (index + 6 > input.size() || input[index] != '\\' || input[index + 1] != 'u')
+			{
+				throw std::runtime_error("Missing low surrogate");
+			}
+
+			index += 2;
+
+			uint32_t low = readHex4(input, index);
+
+			if (low < 0xDC00 || low > 0xDFFF)
+			{
+				throw std::runtime_error("Invalid low surrogate");
+			}
+
+			cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+		}
+		else if (cp >= 0xDC00 && cp <= 0xDFFF) // Unpaired low surrogate
+		{
+			throw std::runtime_error("Unexpected low surrogate");
+		}
+
+		if (cp <= 0x7F)
+		{
+			out += static_cast<char>(cp);
+		}
+		else if (cp <= 0x7FF)
+		{
+			out += static_cast<char>(0xC0 | (cp >> 6));
+			out += static_cast<char>(0x80 | (cp & 0x3F));
+		}
+		else if (cp <= 0xFFFF)
+		{
+			out += static_cast<char>(0xE0 | (cp >> 12));
+			out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+			out += static_cast<char>(0x80 | (cp & 0x3F));
+		}
+		else if (cp <= 0x10FFFF)
+		{
+			out += static_cast<char>(0xF0 | (cp >> 18));
+			out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+			out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+			out += static_cast<char>(0x80 | (cp & 0x3F));
+		}
+		else
+		{
+			throw std::runtime_error("Invalid Unicode code point");
+		}
+	}
+
 	void JsonParser::parse()
 	{
 		enum class CommentType
@@ -125,7 +216,7 @@ namespace json
 		bool startString = false;
 		CommentType commentType = CommentType::none;
 		bool escapeSymbol = false;
-		
+
 		for (size_t index = 0; index < rawData.size(); index++)
 		{
 			char c = rawData[index];
@@ -140,7 +231,18 @@ namespace json
 			{
 				escapeSymbol = false;
 
-				value += JsonParser::interpretEscapeSymbol(c);
+				if (c == 'u')
+				{
+					index++;
+
+					JsonParser::interpretUnicodeSymbol(rawData, index, value);
+
+					index--;
+				}
+				else
+				{
+					value += JsonParser::interpretEscapeSymbol(c);
+				}
 
 				continue;
 			}
@@ -193,7 +295,7 @@ namespace json
 						commentType = CommentType::singleLine;
 
 						break;
-						
+
 					case '*':
 						commentType = CommentType::multiline;
 						break;
@@ -323,7 +425,7 @@ namespace json
 				{
 					throw std::runtime_error(std::format("Wrong key: {}", key));
 				}
-				
+
 				break;
 
 			default:
@@ -600,12 +702,12 @@ namespace json
 
 			outputStream << '[' << std::endl;
 		}
-		
+
 		while (begin != end)
 		{
 			JsonObject::ConstIterator check = begin;
 			const JsonObject& value = *check;
-			
+
 			if (std::optional<std::string_view> key = check.key())
 			{
 				outputStream << std::format(R"({}"{}": )", offset, *key);

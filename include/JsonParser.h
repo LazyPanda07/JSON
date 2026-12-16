@@ -23,6 +23,8 @@ namespace json
 
 		static char interpretEscapeSymbol(char symbol);
 
+		static void interpretUnicodeSymbol(std::string_view input, size_t& index, std::string& out);
+
 	private:
 		void parse();
 

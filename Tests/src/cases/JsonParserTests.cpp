@@ -270,3 +270,16 @@ TEST(Parser, Output)
 
 	ASSERT_EQ((std::ostringstream() << parser).str(), static_cast<std::string>(parser));
 }
+
+TEST(Parser, UnicodeEscape)
+{
+	constexpr std::string_view input = R"({
+"message": "\u0041\u041F\u263A\uD83D\uDE00",
+"id": 1560
+})";
+
+	json::JsonParser parser(input);
+
+	ASSERT_EQ(parser.get<std::string>("message"), "AП☺😀");
+	ASSERT_EQ(parser.get<uint16_t>("id"), 1560);
+}

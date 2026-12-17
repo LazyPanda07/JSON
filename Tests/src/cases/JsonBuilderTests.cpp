@@ -148,6 +148,7 @@ TEST(Builder, Escaping)
 	builder["message"] = R"(&lt;script&gt;alert("This should not be displayed in a browser alert box.");&lt;/script&gt;)";
 
 	ASSERT_EQ((std::ostringstream() << object).str(), reference);
+	ASSERT_EQ(static_cast<std::string>(object), reference);
 	ASSERT_EQ(builder.build(), reference);
 	ASSERT_EQ((std::ostringstream() << builder).str(), reference);
 }

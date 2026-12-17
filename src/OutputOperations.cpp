@@ -3,8 +3,15 @@
 #include <format>
 #include <array>
 
+static constexpr std::array<char, 2> escaping =
+{
+	'\"',
+	'\\'
+};
+
 namespace json::utility
 {
+	// also change std::string outputJsonType(...);
 	std::ostream& outputJsonType(std::ostream& outputStream, const JsonObject& value, bool isLast, std::string& offset)
 	{
 		if (value.is<JsonVariantTypeEnum::jJSONArray>() || value.is<JsonVariantTypeEnum::jJSONObject>())
@@ -23,12 +30,6 @@ namespace json::utility
 
 		case JsonVariantTypeEnum::jString:
 		{
-			constexpr std::array<char, 2> escaping =
-			{
-				'\"',
-				'\\'
-			};
-
 			std::string_view stringValue = value.get<std::string>();
 
 			outputStream << '"';
@@ -130,6 +131,7 @@ namespace json::utility
 		return outputStream << std::endl;
 	}
 
+	// also change std::ostream& outputJsonType(...);
 	std::string outputJsonType(const JsonObject& value, bool isLast, std::string& offset)
 	{
 		std::string result;
@@ -149,9 +151,32 @@ namespace json::utility
 			break;
 
 		case JsonVariantTypeEnum::jString:
-			result += std::format(R"("{}")", std::regex_replace(value.get<std::string>(), std::regex(R"(\\)"), R"(\\)"));
+		{
+			std::string_view stringValue = value.get<std::string>();
 
-			break;
+			if (std::ranges::any_of(escaping, [&stringValue](char c) { return stringValue.find(c) != std::string::npos; }))
+			{
+				std::string temp(stringValue);
+
+				for (size_t i = 0; i < temp.size(); i++)
+				{
+					if (std::ranges::any_of(escaping, [current = temp[i]](char c) { return current == c; }))
+					{
+						temp.insert(temp.begin() + i, '\\');
+
+						i++;
+					}
+				}
+
+				result += std::format(R"("{}")", std::move(temp));
+			}
+			else
+			{
+				result += std::format(R"("{}")", stringValue);
+			}
+		}
+
+		break;
 
 		case JsonVariantTypeEnum::jBool:
 			result += value.get<bool>() ? "true" : "false";

@@ -294,7 +294,7 @@ namespace json::utility
 
 	std::string getJSONVersion()
 	{
-		std::string jsonVersion = "3.5.2";
+		std::string jsonVersion = "3.6.0";
 
 		return jsonVersion;
 	}

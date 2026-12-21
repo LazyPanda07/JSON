@@ -48,6 +48,8 @@ jobs:
   
     - name: Enable NMake
       uses: ilammy/msvc-dev-cmd@v1.13.0
+      with:
+        arch: arm64
 
     - name: Build
       run: |
@@ -158,6 +160,8 @@ jobs:
   
     - name: Enable NMake
       uses: ilammy/msvc-dev-cmd@v1.13.0
+      with:
+        arch: arm64
       
     - name: Download artifacts
       uses: actions/download-artifact@v8
